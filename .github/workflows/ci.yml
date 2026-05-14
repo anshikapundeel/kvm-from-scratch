@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gcc-multilib binutils linux-libc-dev
+
+      - name: Build host + guest
+        run: make
+
+      - name: Verify guest disassembly contains OUT to 0xE9
+        run: |
+          # The two-byte encoding `e6 e9` is `out %al, $0xE9`.
+          # Confirm it appears in the assembled guest.
+          od -An -tx1 guest/guest.bin | tr -d ' \n' > /tmp/all.hex
+          grep -q "e6e9" /tmp/all.hex || {
+            echo "guest.bin does not contain OUT to port 0xE9"
+            od -An -tx1 guest/guest.bin | head -2
+            exit 1
+          }
+          echo "guest contains OUT \$0xE9 — OK"
+
+      - name: Attempt runtime test
+        run: |
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "/dev/kvm available — running guest"
+            timeout 10 ./kvm-host guest/guest.bin 2>&1 | tee /tmp/out
+            grep -q "Hello from ring -1" /tmp/out
+            grep -q "exit-reason histogram"  /tmp/out
+          else
+            echo "/dev/kvm not available on this runner — skipping runtime test"
+          fi

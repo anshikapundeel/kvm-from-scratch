@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 560" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
+  <style>
+    .title { font: bold 16px ui-sans-serif, system-ui, sans-serif; }
+    .label { font: 12px ui-sans-serif, system-ui, sans-serif; }
+    .small { font: 11px ui-monospace, monospace; fill: #555; }
+    .userland { fill: #eff6ff; stroke: #1e3a8a; stroke-width: 1.5; }
+    .userlandt { fill: #1e3a8a; }
+    .kernel { fill: #fef3c7; stroke: #92400e; stroke-width: 1.5; }
+    .kernelt { fill: #92400e; }
+    .hw { fill: #e5e7eb; stroke: #374151; stroke-width: 1.5; }
+    .hwt { fill: #111827; }
+    .guest { fill: #dcfce7; stroke: #14532d; stroke-width: 1.5; }
+    .guestt { fill: #14532d; }
+    .arrow { stroke: #111827; stroke-width: 1.5; fill: none; }
+    .dim { stroke: #6b7280; stroke-width: 1; fill: none; stroke-dasharray: 4 3; }
+  </style>
+
+  <text x="390" y="28" text-anchor="middle" class="title">kvm-from-scratch — one OUT instruction, end to end</text>
+
+  <!-- userspace box -->
+  <rect x="40" y="60" width="700" height="160" rx="6" class="userland"/>
+  <text x="55" y="80" class="label userlandt" font-weight="bold">userspace (host) — our hypervisor</text>
+
+  <rect x="60" y="95" width="200" height="110" rx="4" fill="#ffffff" stroke="#1e3a8a"/>
+  <text x="160" y="115" text-anchor="middle" class="label" font-weight="bold">main.c</text>
+  <text x="160" y="135" text-anchor="middle" class="small">vm_open_kvm()</text>
+  <text x="160" y="150" text-anchor="middle" class="small">vm_create()</text>
+  <text x="160" y="165" text-anchor="middle" class="small">vm_load_guest()</text>
+  <text x="160" y="180" text-anchor="middle" class="small">vcpu_create()</text>
+  <text x="160" y="195" text-anchor="middle" class="small">vcpu_run_loop()</text>
+
+  <rect x="290" y="95" width="200" height="110" rx="4" fill="#ffffff" stroke="#1e3a8a"/>
+  <text x="390" y="115" text-anchor="middle" class="label" font-weight="bold">run.c — KVM_RUN loop</text>
+  <text x="390" y="135" text-anchor="middle" class="small">switch (run-&gt;exit_reason)</text>
+  <text x="390" y="150" text-anchor="middle" class="small">  case KVM_EXIT_IO:    // 0xE9</text>
+  <text x="390" y="165" text-anchor="middle" class="small">    fwrite(byte, stdout)</text>
+  <text x="390" y="180" text-anchor="middle" class="small">  case KVM_EXIT_HLT:</text>
+  <text x="390" y="195" text-anchor="middle" class="small">    return 0;</text>
+
+  <rect x="520" y="95" width="200" height="110" rx="4" fill="#ffffff" stroke="#1e3a8a"/>
+  <text x="620" y="115" text-anchor="middle" class="label" font-weight="bold">shared mmap</text>
+  <text x="620" y="135" text-anchor="middle" class="small">struct kvm_run {</text>
+  <text x="620" y="150" text-anchor="middle" class="small">  exit_reason;</text>
+  <text x="620" y="165" text-anchor="middle" class="small">  io.port;</text>
+  <text x="620" y="180" text-anchor="middle" class="small">  io.data_offset;</text>
+  <text x="620" y="195" text-anchor="middle" class="small">}</text>
+
+  <!-- kernel box -->
+  <rect x="40" y="240" width="700" height="130" rx="6" class="kernel"/>
+  <text x="55" y="260" class="label kernelt" font-weight="bold">kernel — KVM module</text>
+
+  <rect x="60" y="275" width="660" height="80" rx="4" fill="#ffffff" stroke="#92400e"/>
+  <text x="80" y="295" class="label" font-weight="bold">/dev/kvm + per-VM and per-vCPU state</text>
+  <text x="80" y="315" class="small">- handles ioctls: KVM_CREATE_VM, KVM_SET_USER_MEMORY_REGION, KVM_CREATE_VCPU, KVM_RUN, ...</text>
+  <text x="80" y="330" class="small">- on VMEXIT, decodes hardware reason → KVM_EXIT_IO / _HLT / _MMIO / ...</text>
+  <text x="80" y="345" class="small">- writes exit info into the mmap'd kvm_run page, returns from ioctl(KVM_RUN)</text>
+
+  <!-- hardware box -->
+  <rect x="40" y="390" width="380" height="150" rx="6" class="hw"/>
+  <text x="55" y="410" class="label hwt" font-weight="bold">hardware — CPU virtualization (VT-x / SVM)</text>
+  <text x="60" y="430" class="small">- 1. Guest executes OUT.</text>
+  <text x="60" y="446" class="small">- 2. Hardware detects privileged I/O.</text>
+  <text x="60" y="462" class="small">- 3. VMEXIT: save guest state, swap to host.</text>
+  <text x="60" y="478" class="small">- 4. Kernel handles, decides userspace must too.</text>
+  <text x="60" y="494" class="small">- 5. ioctl(KVM_RUN) returns to userspace.</text>
+  <text x="60" y="510" class="small">- 6. Userspace processes, calls KVM_RUN again.</text>
+  <text x="60" y="526" class="small">- 7. VMENTRY: restore guest state, resume RIP+1.</text>
+
+  <!-- guest box -->
+  <rect x="440" y="390" width="300" height="150" rx="6" class="guest"/>
+  <text x="455" y="410" class="label guestt" font-weight="bold">guest — 16-bit real mode at PA 0</text>
+  <text x="455" y="432" class="small">guest.S:</text>
+  <text x="455" y="450" class="small">  lea msg, %si</text>
+  <text x="455" y="466" class="small">  cld</text>
+  <text x="455" y="482" class="small">.loop:</text>
+  <text x="455" y="498" class="small">  lodsb</text>
+  <text x="455" y="514" class="small">  test %al, %al / jz .done</text>
+  <text x="455" y="530" class="small">  out %al, $0xE9 ; jmp .loop</text>
+
+  <!-- arrows: userspace ⇄ kernel via ioctl -->
+  <path d="M 390 220 L 390 273" class="arrow" marker-end="url(#arrowDown)"/>
+  <text x="395" y="240" class="small">ioctl(KVM_RUN)</text>
+
+  <path d="M 410 273 L 410 220" class="arrow" marker-end="url(#arrowUp)"/>
+  <text x="415" y="265" class="small">return (exit info in run page)</text>
+
+  <!-- kernel ⇄ hardware -->
+  <path d="M 200 355 L 200 388" class="arrow" marker-end="url(#arrowDown)"/>
+  <text x="205" y="378" class="small">VMENTRY</text>
+
+  <path d="M 230 388 L 230 355" class="arrow" marker-end="url(#arrowUp)"/>
+  <text x="235" y="378" class="small">VMEXIT</text>
+
+  <!-- hardware ⇄ guest -->
+  <path d="M 420 460 L 440 460" class="arrow" marker-end="url(#arrowRight)"/>
+  <text x="425" y="453" class="small">CPU runs guest</text>
+
+  <path d="M 440 480 L 420 480" class="arrow" marker-end="url(#arrowLeft)"/>
+  <text x="425" y="498" class="small">OUT traps</text>
+
+  <!-- shared mmap dashed link -->
+  <path d="M 490 150 L 520 150" class="dim"/>
+  <path d="M 620 240 L 620 205" class="dim"/>
+  <text x="630" y="230" class="small">kernel writes here</text>
+
+  <defs>
+    <marker id="arrowDown" viewBox="0 0 10 10" refX="5" refY="9" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 0 L 5 10 z" fill="#111827"/>
+    </marker>
+    <marker id="arrowUp" viewBox="0 0 10 10" refX="5" refY="1" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 10 L 10 10 L 5 0 z" fill="#111827"/>
+    </marker>
+    <marker id="arrowRight" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#111827"/>
+    </marker>
+    <marker id="arrowLeft" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 10 0 L 0 5 L 10 10 z" fill="#111827"/>
+    </marker>
+  </defs>
+</svg>

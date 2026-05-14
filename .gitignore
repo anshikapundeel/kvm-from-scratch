@@ -1,0 +1,7 @@
+*.o
+kvm-host
+guest/guest.elf
+guest/guest.bin
+.idea/
+.vscode/
+.DS_Store
